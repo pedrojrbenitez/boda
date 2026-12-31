@@ -32,12 +32,18 @@
   }
   button.claro { background: transparent; color: var(--texto); }
   button:disabled { opacity: .5; }
+  .fecha { margin: 0 0 24px; font-style: italic; }
+  .enlace {
+    display: inline-block; margin-top: 16px; padding: 12px;
+    font-size: 18px; color: var(--texto);
+  }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>Dalma &amp; Rodrigo</h1>
+  <p class="fecha">4 de septiembre de 2027</p>
   <p>¡Gracias por acompañarnos!<br>Compartí tus fotos con nosotros.</p>
 
   <input type="text" id="nombre" maxlength="40"
@@ -51,6 +57,8 @@
   <input type="file" id="galeria" accept="image/*" multiple hidden>
 
   <p id="estado" role="status"></p>
+
+  <a class="enlace" href="galeria.html">Ver las fotos de todos</a>
 </main>
 
 <script>
@@ -103,7 +111,7 @@
 
     pendientes = fallidas;
     const partes = [];
-    if (subidas) partes.push('¡Gracias! Fotos recibidas: ' + subidas + '.');
+    if (subidas) partes.push('¡Gracias! Fotos recibidas: ' + subidas + '. En un ratito aparecen en la galería.');
     if (fallidas.length) partes.push('No se pudieron subir: ' + fallidas.length + '. Tocá Reintentar.');
     if (ilegibles) partes.push('Con formato no compatible: ' + ilegibles + '.');
     $('estado').textContent = partes.join(' ');

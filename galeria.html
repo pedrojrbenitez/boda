@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Fotos de Dalma &amp; Rodrigo</title>
+<style>
+  :root {
+    --fondo: #f7f3ee;
+    --principal: #6b7f5e;
+    --texto: #3d3a36;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: var(--fondo); color: var(--texto);
+    font-family: Georgia, serif; text-align: center;
+  }
+  header { padding: 40px 20px 24px; }
+  h1 { font-size: 40px; font-weight: normal; margin: 0 0 8px; }
+  p { font-size: 18px; line-height: 1.5; margin: 0 0 20px; }
+  .fecha { font-style: italic; }
+  .subir {
+    display: inline-block; padding: 14px 28px; font-size: 18px;
+    border-radius: 10px; text-decoration: none;
+    background: var(--principal); color: #fff;
+  }
+  #estado { padding: 0 20px; }
+  #grilla {
+    max-width: 1200px; margin: 0 auto; padding: 0 6px 40px;
+    display: grid; gap: 6px;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+  @media (min-width: 700px) {
+    #grilla { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  }
+  #grilla button {
+    padding: 0; border: 0; border-radius: 6px; overflow: hidden;
+    aspect-ratio: 1; background: #e6dfd5; cursor: pointer;
+  }
+  #grilla img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  dialog {
+    width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0; background: #1d1b19; color: #fff;
+  }
+  dialog[open] { display: flex; flex-direction: column; }
+  #grande { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  #pie { margin: 0; padding: 12px 16px 4px; min-height: 44px; }
+  nav { display: flex; gap: 8px; padding: 8px 12px 24px; }
+  nav button {
+    flex: 1; padding: 14px 4px; font: inherit; font-size: 17px;
+    color: #fff; background: transparent;
+    border: 1px solid #8a847c; border-radius: 10px; cursor: pointer;
+  }
+  nav button:disabled { opacity: .35; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dalma &amp; Rodrigo</h1>
+  <p class="fecha">4 de septiembre de 2027</p>
+  <a class="subir" href="./">Subir mis fotos</a>
+</header>
+
+<p id="estado" role="status">Cargando fotos...</p>
+<div id="grilla"></div>
+
+<dialog id="visor" aria-label="Foto ampliada">
+  <img id="grande" alt="">
+  <p id="pie"></p>
+  <nav>
+    <button id="anterior">Anterior</button>
+    <button id="cerrar">Cerrar</button>
+    <button id="siguiente">Siguiente</button>
+  </nav>
+</dialog>
+
+<script>
+  const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbw9ttK2HAjeSuEwufsUvjtyWsw34_mxanlRg9qWAYCyX_NX0c5pusb8RG1FyW0wzUPN/exec';
+  const CADA_MS = 60000;
+
+  const $ = id => document.getElementById(id);
+  const nodos = new Map();
+  let fotos = [];      // cada foto: [id, nombre, fecha]
+  let abierta = null;  // id de la foto ampliada
+
+  function cargarImagen(img, id, ancho) {
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + ancho;
+    };
+    img.src = 'https://lh3.googleusercontent.com/d/' + id + '=w' + ancho;
+  }
+
+  function miniatura(foto) {
+    const [id, nombre] = foto;
+    if (!nodos.has(id)) {
+      const boton = document.createElement('button');
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.alt = nombre ? 'Foto de ' + nombre : 'Foto de la boda';
+      cargarImagen(img, id, 400);
+      boton.append(img);
+      boton.onclick = () => abrir(id);
+      nodos.set(id, boton);
+    }
+    return nodos.get(id);
+  }
+
+  async function actualizar() {
+    try {
+      const r = await fetch(URL_SCRIPT + '?accion=fotos', { credentials: 'omit' });
+      const datos = await r.json();
+      if (!datos.ok) throw new Error('Sin respuesta');
+      const cambio = JSON.stringify(datos.fotos) !== JSON.stringify(fotos);
+      fotos = datos.fotos;
+      if (cambio) $('grilla').replaceChildren(...fotos.map(miniatura));
+      $('estado').textContent = fotos.length === 0
+        ? 'Todavía no hay fotos. ¡Subí la primera!'
+        : fotos.length === 1 ? '1 foto' : fotos.length + ' fotos';
+      if (abierta) botones();
+    } catch (err) {
+      if (!fotos.length) {
+        $('estado').textContent = 'No se pudieron cargar las fotos. Volvemos a intentar en un minuto.';
+      }
+    }
+  }
+
+  const posicion = () => fotos.findIndex(f => f[0] === abierta);
+
+  function botones() {
+    const i = posicion();
+    $('anterior').disabled = i <= 0;
+    $('siguiente').disabled = i < 0 || i >= fotos.length - 1;
+  }
+
+  function abrir(id) {
+    abierta = id;
+    const [, nombre, fecha] = fotos[posicion()];
+    const cuando = new Date(fecha).toLocaleString('es-PY', {
+      timeZone: 'America/Asuncion', day: 'numeric', month: 'long',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    $('grande').removeAttribute('src');
+    $('grande').alt = nombre ? 'Foto de ' + nombre : 'Foto de la boda';
+    cargarImagen($('grande'), id, 1600);
+    $('pie').textContent = (nombre ? nombre + ' · ' : '') + cuando;
+    botones();
+    if (!$('visor').open) $('visor').showModal();
+  }
+
+  function mover(paso) {
+    const foto = fotos[posicion() + paso];
+    if (posicion() >= 0 && foto) abrir(foto[0]);
+  }
+
+  $('anterior').onclick = () => mover(-1);
+  $('siguiente').onclick = () => mover(1);
+  $('cerrar').onclick = () => $('visor').close();
+  $('visor').onclose = () => { abierta = null; };
+  $('visor').onkeydown = e => {
+    if (e.key === 'ArrowLeft') mover(-1);
+    if (e.key === 'ArrowRight') mover(1);
+  };
+
+  let inicioX = null;
+  $('grande').addEventListener('touchstart', e => {
+    inicioX = e.touches.length === 1 ? e.touches[0].clientX : null;
+  }, { passive: true });
+  $('grande').addEventListener('touchend', e => {
+    if (inicioX === null) return;
+    const dx = e.changedTouches[0].clientX - inicioX;
+    inicioX = null;
+    if (Math.abs(dx) > 50) mover(dx > 0 ? -1 : 1);
+  });
+
+  actualizar();
+  setInterval(() => { if (!document.hidden) actualizar(); }, CADA_MS);
+</script>
+</body>
+</html>
